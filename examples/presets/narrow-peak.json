@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "signal": "narrow-peak",
+  "samples": 1001,
+  "sampleInterval": 0.01,
+  "noiseStandardDeviation": 0.12,
+  "seed": 42,
+  "windowLength": 21,
+  "polynomialDegree": 3,
+  "boundaryMode": "shrink",
+  "estimateFirstDerivative": true,
+  "warmupCount": 1,
+  "measurementIterations": 15
+}

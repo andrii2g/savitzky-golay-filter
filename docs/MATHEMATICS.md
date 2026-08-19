@@ -68,6 +68,14 @@ The output is
 
 For centered smoothing, `r=0`, `x₀=0`, and offsets are `-m,…,m`. The row reduces to the first row of `X`. For a centered first derivative, `r=1`, `x₀=0`, and only the polynomial's linear coefficient contributes before `dt` scaling.
 
+### Interpretation
+
+- A smoothing kernel sums to one because the fitted model must reproduce the constant polynomial `q(x)=1`; applying the kernel to a constant therefore returns the same constant.
+- SG weights may be negative because the least-squares projection is preserving polynomial moments, not forming a convex average. Edge and outer samples can subtract curvature bias while the full kernel still reproduces constants and low-degree polynomials.
+- A derivative kernel is the fitted polynomial's derivative evaluation row multiplied by the same least-squares projection. It is not a finite-difference lookup table.
+- Offsets are measured in samples, so an order-`r` derivative must be divided by `dt^r` to convert from change per sample to change per physical-time unit.
+- Similar RMS error reduction can coexist with different peak distortion because RMSE averages error across the entire trace, while peak height and position measure localized feature preservation.
+
 ## 3. Required known case
 
 For `W=5`, `p=2`, centered smoothing:
@@ -201,6 +209,8 @@ G=R_{raw}/R_{filtered},\qquad G_{dB}=20\log_{10}(G).
 \]
 
 If both errors are zero, define `G=1`, `G_dB=0`. If filtered error is zero and raw error is positive, serialize ratio and dB as `null` plus status `perfect-reconstruction`; JSON must never emit non-standard infinity.
+If raw error is zero while filtered error is positive, serialize `G=0`, dB as `null`,
+and status `no-raw-error` because the logarithmic value is negative infinity.
 
 For signals with a designated positive feature peak:
 
