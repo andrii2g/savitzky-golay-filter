@@ -1,0 +1,9 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/SavitzkyGolay.Cli/SavitzkyGolay.Cli.csproj" />
+    <Project Path="src/SavitzkyGolay.Core/SavitzkyGolay.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/SavitzkyGolay.Tests/SavitzkyGolay.Tests.csproj" />
+  </Folder>
+</Solution>
