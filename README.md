@@ -1,141 +1,111 @@
 # Savitzky–Golay Filter Lab
 
-An educational .NET 10 laboratory that derives Savitzky–Golay smoothing and first-derivative convolution coefficients from local polynomial least squares, compares them with a moving average, and quantifies noise reduction versus signal distortion.
+CLI for deriving Savitzky–Golay smoothing and first-derivative filters from local polynomial least squares. It compares the derived filters with a moving average and measures noise reduction against feature distortion.
 
-The repository implements the bounded MVP governed by `AGENTS.md`, `PLAN.md`, and `docs/ACCEPTANCE.md`.
+The implementation derives every kernel at runtime. It builds the local design matrix, forms the normal equations, and solves them with partial pivoting—there are no stored coefficient tables or runtime numerical packages.
 
-## Learning goal
+## Demonstration
 
-The project must show that a Savitzky–Golay filter is not a table of mysterious coefficients. For every requested odd window and polynomial degree, the application constructs a local polynomial design matrix, solves the least-squares projection, extracts a convolution row, and then displays the resulting coefficients beside the filtered signal.
+![Narrow Gaussian peak comparing noisy observations, clean truth, moving average, and Savitzky–Golay smoothing](examples/generated/narrow-peak-demo.svg)
 
-The main experiment compares filters that can achieve similar apparent noise reduction but cause very different peak-height and feature-position distortion.
+This fixed-seed run uses 1,001 samples, noise standard deviation 0.12, a 21-sample window, degree 3, and shrink boundaries. The moving average achieves lower overall RMSE (0.02842 versus 0.04114), but its peak-height error is much larger (-0.06194 versus -0.01711). The plot demonstrates why smoothing quality must be judged together with feature preservation.
 
-## MVP capabilities
+## Features
 
-- Generate deterministic clean and noisy sine, ramp, narrow Gaussian peak, and temperature-like sensor traces.
-- Apply a moving average and a derived Savitzky–Golay smoother.
-- Derive centered and edge coefficients from the design matrix; do not embed coefficient tables.
-- Optionally estimate the first derivative.
-- Support configurable odd window sizes, polynomial degree, sample count, sample interval, noise standard deviation, random seed, and boundary mode.
-- Measure RMSE, effective RMS error reduction, peak-height distortion, peak-position error, derivative RMSE, coefficient-derivation time, filter runtime, and throughput.
-- Export CSV data, standalone SVG plots, a JSON metrics file, and a self-contained HTML report.
-- Run one experiment, the default suite, a parameter sweep, or coefficient inspection from the CLI.
+- Deterministic sine, ramp, narrow Gaussian peak, and temperature-like signals with optional Gaussian noise.
+- Savitzky–Golay smoothing and first-derivative estimation.
+- Moving-average comparison using the same convolution contract.
+- `shrink`, `mirror`, `nearest`, and `valid` boundary handling.
+- Configurable window, polynomial degree, sample interval, noise, seed, and derivative settings.
+- RMSE, RMS error reduction, peak-height distortion, peak-position error, derivative RMSE, runtime, and throughput metrics.
+- Single experiments, a default demonstration suite, parameter sweeps, and coefficient inspection.
+- Deterministic CSV, JSON, SVG, and self-contained offline HTML reports.
 
-## Non-goals
-
-- Live sensors, serial ports, MQTT, streaming, or online filtering.
-- Irregular timestamps, missing samples, multidimensional data, or adaptive filters.
-- GUI, web server, database, or JavaScript charting.
-- External linear-algebra, plotting, command-line, or benchmarking packages.
-- Production DSP claims or a full frequency-response laboratory.
-
-## Repository layout
-
-```text
-savitzky-golay-filter/
-├── .github/workflows/ci.yml
-├── .gitattributes
-├── .editorconfig
-├── .gitignore
-├── AGENTS.md
-├── README.md
-├── LICENSE
-├── Directory.Build.props
-├── SavitzkyGolayFilterLab.slnx
-├── src/
-│   ├── SavitzkyGolay.Core/
-│   │   ├── Analysis/
-│   │   ├── Configuration/
-│   │   ├── Filtering/
-│   │   ├── LinearAlgebra/
-│   │   └── Signals/
-│   └── SavitzkyGolay.Cli/
-│       └── Reporting/
-├── tests/
-│   └── SavitzkyGolay.Tests/
-├── docs/
-│   ├── ARCHITECTURE.md
-│   ├── MATHEMATICS.md
-│   ├── CLI.md
-│   ├── EXPERIMENTS.md
-│   ├── TESTING.md
-│   └── ACCEPTANCE.md
-└── examples/
-    ├── generated/
-    │   └── coefficient-example.svg
-    └── presets/
-        └── narrow-peak.json
-```
-
-## Required projects
-
-| Project | Target | Purpose |
-| --- | --- | --- |
-| `SavitzkyGolay.Core` | `net10.0` | Numerical algorithms, signals, filters, metrics, and experiment orchestration |
-| `SavitzkyGolay.Cli` | `net10.0` executable | CLI parsing, terminal output, CSV/JSON/SVG/HTML reporting |
-| `SavitzkyGolay.Tests` | `net10.0` | Unit, invariant, integration, snapshot-structure, and deterministic regression tests |
-
-The core project must not reference the CLI. Tests may reference both projects. Nullable reference types, implicit usings, deterministic builds, warnings as errors, invariant-culture file output, and Release verification are required.
-
-## Commands
+## Build and test
 
 ```bash
 dotnet restore
 dotnet build -c Release --no-restore
 dotnet test -c Release --no-build
+```
 
+## CLI
+
+```text
+Usage: sglab <run|suite|sweep|coefficients> [options]
+```
+
+Run a narrow-peak experiment:
+
+```bash
 dotnet run -c Release --project src/SavitzkyGolay.Cli -- \
   run --signal narrow-peak --samples 1001 --dt 0.01 --noise 0.12 \
   --window 11 --degree 3 --seed 42 --boundary shrink \
   --derivative --output artifacts/narrow-peak
+```
 
+Generate the default comparison suite:
+
+```bash
 dotnet run -c Release --project src/SavitzkyGolay.Cli -- \
   suite --output artifacts/suite
+```
 
+Run a parameter sweep:
+
+```bash
 dotnet run -c Release --project src/SavitzkyGolay.Cli -- \
   sweep --signal narrow-peak --windows 5,9,15,21 \
   --degrees 2,3,4 --output artifacts/sweep
+```
 
+Inspect a derived kernel:
+
+```bash
 dotnet run -c Release --project src/SavitzkyGolay.Cli -- \
   coefficients --window 5 --degree 2 --derivative-order 0
 ```
 
-A typical narrow-peak run prints a stable plain-text summary (timings vary by machine):
+Use `dotnet run -c Release --project src/SavitzkyGolay.Cli -- <command> --help` for the complete options of a command.
+
+## Reports
+
+The `run`, `suite`, and `sweep` commands write to the selected output directory through a temporary sibling directory, then publish the completed report atomically. Depending on the command, reports contain:
+
+- sampled signal and filtered-series CSV data;
+- effective configuration and metrics in JSON;
+- signal, residual, derivative, coefficient, or sweep SVG plots;
+- a self-contained HTML report with no scripts or network resources.
+
+Generated artifacts belong under the ignored `artifacts/` directory. A committed coefficient-plot example is available at [`examples/generated/coefficient-example.svg`](examples/generated/coefficient-example.svg).
+
+## Project structure
 
 ```text
-signal=narrow-peak samples=1001 dt=0.01 window=21 degree=3 boundary=shrink
-trace            rmse          reduction     peak-error     runtime-us
-moving-average   0.095...      1.28...       -0.36...       ...
-savitzky-golay   0.064...      1.91...        0.002...      ...
-sg-derivative    3.42...
-artifacts: <resolved output directory>
+src/
+  SavitzkyGolay.Core/   Numerical algorithms, signals, filters, and metrics
+  SavitzkyGolay.Cli/    Command parsing and CSV/JSON/SVG/HTML reporting
+tests/
+  SavitzkyGolay.Tests/  Unit, invariant, integration, and CLI tests
+docs/                   Mathematical, CLI, architecture, and test contracts
+examples/               Presets and generated examples
 ```
 
-A generated coefficient-plot example is committed at
-[`examples/generated/coefficient-example.svg`](examples/generated/coefficient-example.svg).
+`SavitzkyGolay.Core` has no console, file-system, JSON, SVG, or HTML concerns. The CLI project owns parsing, reporting, artifacts, and process exit codes.
 
-## Required default demonstration
+## How the filter is derived
 
-The default suite must make the central result visible without tuning by the user:
+For offsets `-m..m` and degree `p`, the core builds a Vandermonde-like design matrix `A`. It solves `(AᵀA)X = Aᵀ` using Gaussian elimination with partial pivoting, then applies the polynomial evaluation row to obtain the convolution coefficients. Derivative kernels additionally apply factorial and sample-interval scaling.
 
-1. Generate a narrow Gaussian peak with fixed noise seed.
-2. Apply a moving average and Savitzky–Golay smoothing with the same window.
-3. Show clean, noisy, and filtered traces together.
-4. Report noise/error reduction, peak height, peak location, and runtime.
-5. Plot both kernels.
-6. Explain in the report that smoothing strength alone is insufficient: feature preservation must also be measured.
+Edge locations that need different evaluation coordinates—including `shrink` windows—receive separately derived kernels. Immutable kernels are cached by every input that affects their values.
 
-## Documentation map
+The normal-equations approach is intentionally compact and educational. It is less numerically robust than QR or SVD for large or poorly conditioned problems, so the implementation validates inputs and rejects singular or near-singular systems.
 
-- `AGENTS.md`: binding implementation rules and definition of done.
-- `PLAN.md`: ordered, checkable implementation work.
-- `docs/ARCHITECTURE.md`: components, data flow, types, dependencies, and error policy.
-- `docs/MATHEMATICS.md`: derivation, algorithms, edge evaluation, and invariants.
-- `docs/CLI.md`: complete command and output contract.
-- `docs/EXPERIMENTS.md`: signal definitions, defaults, metrics, and report contents.
-- `docs/TESTING.md`: exact test matrix and tolerances.
-- `docs/ACCEPTANCE.md`: externally observable completion criteria.
+## Documentation
 
-## License
-
-Use MIT unless the repository owner chooses another license before implementation.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md): components, data flow, and error policy.
+- [`docs/MATHEMATICS.md`](docs/MATHEMATICS.md): derivation, boundary evaluation, and invariants.
+- [`docs/CLI.md`](docs/CLI.md): commands, options, outputs, and exit codes.
+- [`docs/EXPERIMENTS.md`](docs/EXPERIMENTS.md): signals, defaults, metrics, and report contents.
+- [`docs/TESTING.md`](docs/TESTING.md): test matrix and numerical tolerances.
+- [`docs/ACCEPTANCE.md`](docs/ACCEPTANCE.md): externally observable acceptance scenarios.
